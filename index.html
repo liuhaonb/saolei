@@ -509,13 +509,20 @@
             }
             
             // 切换标记状态
-            gameState.flagged[row][col] = !gameState.flagged[row][col];
+            const wasFlagged = gameState.flagged[row][col];
+            gameState.flagged[row][col] = !wasFlagged;
             
-            // 更新剩余地雷数
-            if (gameState.flagged[row][col]) {
-                gameState.minesLeft--;
-            } else {
-                gameState.minesLeft++;
+            // 只有当标记或取消标记的是地雷时，才更新剩余地雷数
+            const isMine = (gameState.board[row][col] === -1);
+            
+            if (isMine) {
+                if (gameState.flagged[row][col]) {
+                    // 标记了地雷 → 剩余地雷数减少
+                    gameState.minesLeft--;
+                } else {
+                    // 取消标记地雷 → 剩余地雷数增加
+                    gameState.minesLeft++;
+                }
             }
             
             // 更新UI
