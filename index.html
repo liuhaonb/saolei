@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极简扫雷</title>
+    <style>
+        /* 基础样式重置 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 游戏容器 */
+        .game-container {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        /* 游戏标题 */
+        .game-title {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2rem;
+            font-weight: 600;
+        }
+
+        /* 游戏状态栏 */
+        .game-status {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 12px 16px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        /* 剩余地雷数 */
+        .mine-count {
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #dc3545;
+        }
+
+        /* 重新开始按钮 */
+        .restart-btn {
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: 500;
+            color: #fff;
+            background-color: #007bff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .restart-btn:hover {
+            background-color: #0056b3;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+        }
+
+        .restart-btn:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+
+        /* 游戏结果提示 */
+        .game-result {
+            text-align: center;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .game-result.win {
+            color: #28a745;
+            background-color: rgba(40, 167, 69, 0.1);
+            display: block;
+        }
+
+        .game-result.lose {
+            color: #dc3545;
+            background-color: rgba(220, 53, 69, 0.1);
+            display: block;
+        }
+
+        /* 游戏棋盘 */
+        .game-board {
+            display: grid;
+            gap: 2px;
+            background-color: #dee2e6;
+            padding: 2px;
+            border-radius: 6px;
+            margin: 0 auto;
+        }
+
+        /* 单个格子 */
+        .cell {
+            width: 30px;
+            height: 30px;
+            background-color: #e9ecef;
+            border: 2px solid #f8f9fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            position: relative;
+        }
+
+        /* 格子悬浮效果 */
+        .cell:hover {
+            background-color: #ced4da;
+        }
+
+        /* 格子点击效果 */
+        .cell:active {
+            transform: scale(0.95);
+        }
+
+        /* 已翻开的格子 */
+        .cell.revealed {
+            background-color: #ffffff;
+            border: 1px solid #dee2e6;
+            cursor: default;
+        }
+
+        .cell.revealed:hover {
+            background-color: #ffffff;
+        }
+
+        /* 地雷格子 */
+        .cell.mine {
+            background-color: #dc3545;
+            color: #fff;
+        }
+
+        /* 标记的格子 */
+        .cell.flagged {
+            background-color: #fff3cd;
+            color: #ffc107;
+        }
+
+        /* 数字格子样式 */
+        .cell[data-count="1"] { color: #0066cc; }
+        .cell[data-count="2"] { color: #009933; }
+        .cell[data-count="3"] { color: #cc0000; }
+        .cell[data-count="4"] { color: #9933cc; }
+        .cell[data-count="5"] { color: #cc6600; }
+        .cell[data-count="6"] { color: #00cccc; }
+        .cell[data-count="7"] { color: #000000; }
+        .cell[data-count="8"] { color: #666666; }
+
+        /* 游戏说明 */
+        .game-instructions {
+            margin-top: 20px;
+            padding: 16px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            color: #6c757d;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .game-instructions h3 {
+            color: #495057;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+
+        .game-instructions ul {
+            padding-left: 20px;
+        }
+
+        .game-instructions li {
+            margin-bottom: 4px;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 480px) {
+            .game-container {
+                padding: 16px;
+            }
+
+            .game-title {
+                font-size: 1.5rem;
+            }
+
+            .cell {
+                width: 26px;
+                height: 26px;
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="game-title">极简扫雷</h1>
+        
+        <div class="game-status">
+            <div class="mine-count">剩余地雷: <span id="mineCounter">10</span></div>
+            <button class="restart-btn" id="restartBtn">重新开始</button>
+        </div>
+        
+        <div class="game-result" id="gameResult"></div>
+        
+        <div class="game-board" id="gameBoard"></div>
+        
+        <div class="game-instructions">
+            <h3>游戏说明</h3>
+            <ul>
+                <li><strong>鼠标左键</strong>: 翻开格子</li>
+                <li><strong>鼠标右键</strong>: 标记/取消标记地雷</li>
+                <li><strong>游戏目标</strong>: 翻开所有非地雷格子</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 极简版网页扫雷游戏
+         * 功能特性：
+         * - 自动生成固定规格扫雷棋盘
+         * - 随机分布地雷
+         * - 数字格子显示周围地雷数量
+         * - 鼠标左键：翻开格子，踩到地雷直接游戏失败
+         * - 鼠标右键：插小旗子标记可疑地雷位置，可重复取消标记
+         * - 空白格子自动连片翻开，实现空白区域连锁展开效果
+         * - 实时统计剩余地雷数量显示
+         * - 游戏胜利判定：所有非地雷格子全部翻开即为通关成功
+         * - 包含游戏失败、游戏胜利两种结果提示
+         * - 提供重新开始按钮，一键重置棋盘、地雷、数据
+         * - 按钮与格子有点击、悬浮交互样式，界面简洁干净
+         * - 代码结构清晰、逻辑分层、附带注释，方便修改棋盘大小、地雷数量、配色样式，便于整合进小游戏平台
+         */
+
+        // ==================== 游戏配置 ====================
+        // 可通过修改以下参数调整游戏难度
+        const CONFIG = {
+            rows: 9,           // 棋盘行数
+            cols: 9,           // 棋盘列数
+            mineCount: 10      // 地雷数量
+        };
+
+        // ==================== 游戏状态 ====================
+        let gameState = {
+            board: [],              // 游戏棋盘数据
+            revealed: [],           // 已翻开的格子
+            flagged: [],            // 已标记的格子
+            gameOver: false,        // 游戏是否结束
+            gameWon: false,         // 游戏是否胜利
+            minesLeft: CONFIG.mineCount  // 剩余地雷数
+        };
+
+        // ==================== DOM元素 ====================
+        const gameBoard = document.getElementById('gameBoard');
+        const mineCounter = document.getElementById('mineCounter');
+        const gameResult = document.getElementById('gameResult');
+        const restartBtn = document.getElementById('restartBtn');
+
+        // ==================== 初始化函数 ====================
+        
+        /**
+         * 初始化游戏
+         * 负责重置游戏状态并开始新游戏
+         */
+        function initGame() {
+            // 重置游戏状态
+            gameState = {
+                board: [],
+                revealed: [],
+                flagged: [],
+                gameOver: false,
+                gameWon: false,
+                minesLeft: CONFIG.mineCount
+            };
+
+            // 初始化数据结构
+            for (let i = 0; i < CONFIG.rows; i++) {
+                gameState.board[i] = [];
+                gameState.revealed[i] = [];
+                gameState.flagged[i] = [];
+                for (let j = 0; j < CONFIG.cols; j++) {
+                    gameState.board[i][j] = 0;
+                    gameState.revealed[i][j] = false;
+                    gameState.flagged[i][j] = false;
+                }
+            }
+
+            // 放置地雷
+            placeMines();
+            
+            // 计算周围地雷数
+            calculateAdjacentMines();
+            
+            // 渲染棋盘
+            renderBoard();
+            
+            // 更新UI
+            updateUI();
+            
+            // 隐藏游戏结果提示
+            gameResult.className = 'game-result';
+            gameResult.textContent = '';
+        }
+
+        /**
+         * 随机放置地雷
+         * 使用随机算法确保地雷位置不重复
+         */
+        function placeMines() {
+            let minesPlaced = 0;
+            
+            while (minesPlaced < CONFIG.mineCount) {
+                // 随机生成位置
+                const row = Math.floor(Math.random() * CONFIG.rows);
+                const col = Math.floor(Math.random() * CONFIG.cols);
+                
+                // 如果该位置还没有地雷，则放置地雷
+                if (gameState.board[row][col] !== -1) {
+                    gameState.board[row][col] = -1;  // -1 表示地雷
+                    minesPlaced++;
+                }
+            }
+        }
+
+        /**
+         * 计算每个格子周围的地雷数量
+         * 遍历每个格子，统计其8个相邻格子中的地雷数量
+         */
+        function calculateAdjacentMines() {
+            // 遍历每个格子
+            for (let i = 0; i < CONFIG.rows; i++) {
+                for (let j = 0; j < CONFIG.cols; j++) {
+                    // 如果当前格子是地雷，跳过
+                    if (gameState.board[i][j] === -1) continue;
+                    
+                    // 统计周围地雷数
+                    let count = 0;
+                    
+                    // 检查8个相邻格子
+                    for (let di = -1; di <= 1; di++) {
+                        for (let dj = -1; dj <= 1; dj++) {
+                            // 跳过自身
+                            if (di === 0 && dj === 0) continue;
+                            
+                            const ni = i + di;
+                            const nj = j + dj;
+                            
+                            // 检查边界条件
+                            if (ni >= 0 && ni < CONFIG.rows && nj >= 0 && nj < CONFIG.cols) {
+                                if (gameState.board[ni][nj] === -1) {
+                                    count++;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // 设置当前格子的周围地雷数
+                    gameState.board[i][j] = count;
+                }
+            }
+        }
+
+        // ==================== 渲染函数 ====================
+        
+        /**
+         * 渲染游戏棋盘
+         * 根据配置动态创建DOM元素
+         */
+        function renderBoard() {
+            // 清空棋盘
+            gameBoard.innerHTML = '';
+            
+            // 设置网格布局
+            gameBoard.style.gridTemplateColumns = `repeat(${CONFIG.cols}, 30px)`;
+            
+            // 创建格子
+            for (let i = 0; i < CONFIG.rows; i++) {
+                for (let j = 0; j < CONFIG.cols; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    
+                    // 添加点击事件监听
+                    cell.addEventListener('click', (e) => handleCellClick(i, j));
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();  // 阻止默认右键菜单
+                        handleCellRightClick(i, j);
+                    });
+                    
+                    gameBoard.appendChild(cell);
+                }
+            }
+        }
+
+        /**
+         * 更新单个格子的显示状态
+         * @param {number} row - 行号
+         * @param {number} col - 列号
+         */
+        function updateCellDisplay(row, col) {
+            const cell = document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+            if (!cell) return;
+            
+            // 重置格子样式
+            cell.className = 'cell';
+            cell.textContent = '';
+            cell.removeAttribute('data-count');
+            
+            // 检查是否已标记
+            if (gameState.flagged[row][col]) {
+                cell.classList.add('flagged');
+                cell.textContent = '🚩';
+                return;
+            }
+            
+            // 检查是否已翻开
+            if (gameState.revealed[row][col]) {
+                cell.classList.add('revealed');
+                
+                const value = gameState.board[row][col];
+                if (value === -1) {
+                    // 地雷
+                    cell.classList.add('mine');
+                    cell.textContent = '💣';
+                } else if (value > 0) {
+                    // 数字格子
+                    cell.textContent = value;
+                    cell.setAttribute('data-count', value);
+                }
+                // 空白格子(value === 0)不需要显示内容
+            }
+        }
+
+        /**
+         * 更新整个UI
+         */
+        function updateUI() {
+            // 更新地雷计数器
+            mineCounter.textContent = gameState.minesLeft;
+            
+            // 更新所有格子的显示状态
+            for (let i = 0; i < CONFIG.rows; i++) {
+                for (let j = 0; j < CONFIG.cols; j++) {
+                    updateCellDisplay(i, j);
+                }
+            }
+        }
+
+        // ==================== 游戏逻辑 ====================
+        
+        /**
+         * 处理格子左键点击
+         * @param {number} row - 行号
+         * @param {number} col - 列号
+         */
+        function handleCellClick(row, col) {
+            // 如果游戏已结束，或格子已标记，或已翻开，则不处理
+            if (gameState.gameOver || 
+                gameState.flagged[row][col] || 
+                gameState.revealed[row][col]) {
+                return;
+            }
+            
+            // 翻开格子
+            revealCell(row, col);
+            
+            // 检查游戏是否胜利
+            checkWin();
+        }
+
+        /**
+         * 处理格子右键点击（标记/取消标记）
+         * @param {number} row - 行号
+         * @param {number} col - 列号
+         */
+        function handleCellRightClick(row, col) {
+            // 如果游戏已结束，或格子已翻开，则不处理
+            if (gameState.gameOver || gameState.revealed[row][col]) {
+                return;
+            }
+            
+            // 切换标记状态
+            gameState.flagged[row][col] = !gameState.flagged[row][col];
+            
+            // 更新剩余地雷数
+            if (gameState.flagged[row][col]) {
+                gameState.minesLeft--;
+            } else {
+                gameState.minesLeft++;
+            }
+            
+            // 更新UI
+            updateCellDisplay(row, col);
+            mineCounter.textContent = gameState.minesLeft;
+        }
+
+        /**
+         * 翻开格子
+         * @param {number} row - 行号
+         * @param {number} col - 列号
+         */
+        function revealCell(row, col) {
+            // 检查边界条件
+            if (row < 0 || row >= CONFIG.rows || col < 0 || col >= CONFIG.cols) {
+                return;
+            }
+            
+            // 如果已经翻开，或已标记，则不处理
+            if (gameState.revealed[row][col] || gameState.flagged[row][col]) {
+                return;
+            }
+            
+            // 标记为已翻开
+            gameState.revealed[row][col] = true;
+            
+            // 更新显示
+            updateCellDisplay(row, col);
+            
+            // 检查是否踩到地雷
+            if (gameState.board[row][col] === -1) {
+                // 游戏失败
+                gameOver(false);
+                return;
+            }
+            
+            // 如果是空白格子（周围没有地雷），则自动翻开周围格子
+            if (gameState.board[row][col] === 0) {
+                // 递归翻开8个相邻格子
+                for (let di = -1; di <= 1; di++) {
+                    for (let dj = -1; dj <= 1; dj++) {
+                        // 跳过自身
+                        if (di === 0 && dj === 0) continue;
+                        
+                        // 递归翻开相邻格子
+                        revealCell(row + di, col + dj);
+                    }
+                }
+            }
+        }
+
+        /**
+         * 检查游戏是否胜利
+         * 胜利条件：所有非地雷格子都已翻开
+         */
+        function checkWin() {
+            let unrevealedSafeCells = 0;
+            
+            // 统计未翻开的非地雷格子数量
+            for (let i = 0; i < CONFIG.rows; i++) {
+                for (let j = 0; j < CONFIG.cols; j++) {
+                    if (!gameState.revealed[i][j] && gameState.board[i][j] !== -1) {
+                        unrevealedSafeCells++;
+                    }
+                }
+            }
+            
+            // 如果没有未翻开的非地雷格子，则游戏胜利
+            if (unrevealedSafeCells === 0) {
+                gameOver(true);
+            }
+        }
+
+        /**
+         * 游戏结束处理
+         * @param {boolean} won - 是否胜利
+         */
+        function gameOver(won) {
+            // 设置游戏状态
+            gameState.gameOver = true;
+            gameState.gameWon = won;
+            
+            // 显示游戏结果
+            gameResult.className = `game-result ${won ? 'win' : 'lose'}`;
+            gameResult.textContent = won ? '🎉 恭喜你，游戏胜利！' : '💥 游戏失败，踩到地雷了！';
+            
+            // 如果失败，显示所有地雷
+            if (!won) {
+                revealAllMines();
+            }
+            
+            // 更新UI
+            updateUI();
+        }
+
+        /**
+         * 显示所有地雷
+         * 游戏失败时调用，显示所有地雷位置
+         */
+        function revealAllMines() {
+            for (let i = 0; i < CONFIG.rows; i++) {
+                for (let j = 0; j < CONFIG.cols; j++) {
+                    if (gameState.board[i][j] === -1) {
+                        gameState.revealed[i][j] = true;
+                    }
+                }
+            }
+        }
+
+        // ==================== 事件监听 ====================
+        
+        // 重新开始按钮点击事件
+        restartBtn.addEventListener('click', initGame);
+
+        // ==================== 游戏启动 ====================
+        
+        // 页面加载完成后初始化游戏
+        window.addEventListener('DOMContentLoaded', initGame);
+        
+        // 立即初始化游戏（确保在所有环境中都能正常运行）
+        initGame();
+    </script>
+</body>
+</html>
